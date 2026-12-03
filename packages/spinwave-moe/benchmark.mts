@@ -21,7 +21,7 @@ import {
   SpinWaveDagScheduler,
   verifySpinWaveScheduler,
   type DagEdge,
-} from "./scheduler.mts";
+} from "./damped-gravity-dirty-wave-spinwave-bus.mts";
 
 // Deterministic xorshift32 PRNG for reproducible datasets
 function createPrng(seed: number): () => number {
