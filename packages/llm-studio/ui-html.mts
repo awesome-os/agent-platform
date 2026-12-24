@@ -523,6 +523,22 @@ export function renderLlmStudioHtml(): string {
   </header>
 
   <main class="main">
+    <section id="studioGuideBanner" style="margin:0 0 12px 0;padding:10px 14px;border-radius:10px;border:1px solid rgba(251,191,36,0.4);background:rgba(30,27,18,0.72);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:12px;">
+      <div style="display:flex;flex-direction:column;gap:4px;min-width:260px;flex:1;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="studioModeBadge" class="badge warn">STATIC PREVIEW</span>
+          <strong id="studioModeTitle">No local LLM host connected yet — explore safely with zero errors.</strong>
+        </div>
+        <div style="color:#cbd5e1;font-size:11.5px;">
+          <strong>Call flow:</strong> 1) Start or connect your local host &rarr; 2) Pick a workflow tab (Chat / Embeddings / LoRA / Hub / API) &rarr; 3) Run &amp; copy result.
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <input id="studioBackendUrl" placeholder="http://127.0.0.1:7497" style="width:190px;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--glass-solid);color:var(--text);font-family:var(--mono);font-size:11.5px;" />
+        <button id="studioConnectBtn" class="btn" style="padding:5px 10px;border-radius:6px;border:1px solid var(--accent-2);background:rgba(56,189,248,0.16);color:#e0f2fe;cursor:pointer;font-size:11.5px;font-weight:600;">Connect</button>
+        <button id="studioCopyCmdBtn" class="btn" style="padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--glass-2);color:var(--text);cursor:pointer;font-size:11.5px;">Copy start cmd</button>
+      </div>
+    </section>
     <!-- TAB 1: CHAT -->
     <section class="tab-pane active" id="pane-chat">
       <div class="grid-chat">
@@ -947,7 +963,84 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
 <script>
 (function() {
   var $ = function(id) { return document.getElementById(id); };
-  var origin = window.location.origin;
+  var isStaticPortal = /\.github\.io$/i.test(window.location.hostname) || window.location.protocol === 'file:';
+  var savedBase = '';
+  try { savedBase = window.localStorage.getItem('b8g.llmStudio.apiBase') || ''; } catch (e) {}
+  var apiBase = savedBase || (isStaticPortal ? '' : window.location.origin);
+  var origin = apiBase || 'http://127.0.0.1:7497';
+
+  function updateGuideBanner(connected, msg) {
+    var badge = $('studioModeBadge');
+    var title = $('studioModeTitle');
+    var input = $('studioBackendUrl');
+    if (input && !input.value) input.value = apiBase || 'http://127.0.0.1:7497';
+    if (!badge || !title) return;
+    if (connected) {
+      badge.className = 'badge ok';
+      badge.textContent = 'LIVE HOST';
+      title.textContent = msg || ('Connected to ' + apiBase);
+    } else {
+      badge.className = 'badge warn';
+      badge.textContent = 'STATIC PREVIEW';
+      title.textContent = msg || 'Static portal mode — start a local LLM Studio host to run live API calls.';
+    }
+  }
+
+  function studioFetch(path, init) {
+    if (!apiBase) {
+      return Promise.resolve({
+        ok: false,
+        status: 0,
+        json: function() {
+          return Promise.resolve({
+            error: 'Static Preview Mode: start local host (node packages/llm-studio/server.mts) and click Connect above.',
+            preview: true,
+          });
+        },
+        text: function() {
+          return Promise.resolve('Static Preview Mode: no local host connected.');
+        },
+      });
+    }
+    var url = /^https?:\/\//i.test(path) ? path : apiBase.replace(/\/$/, '') + path;
+    return fetch(url, init);
+  }
+
+  var connectBtn = $('studioConnectBtn');
+  if (connectBtn) {
+    connectBtn.addEventListener('click', function() {
+      var val = ($('studioBackendUrl').value || '').trim().replace(/\/$/, '');
+      if (!/^https?:\/\//i.test(val)) {
+        updateGuideBanner(false, 'Enter a valid http:// or https:// host URL (e.g. http://127.0.0.1:7497).');
+        return;
+      }
+      apiBase = val;
+      origin = val;
+      try { window.localStorage.setItem('b8g.llmStudio.apiBase', val); } catch (e) {}
+      updateGuideBanner(true, 'Host configured: ' + val + ' — testing /v1/models...');
+      studioFetch('/v1/models').then(function(r) {
+        if (r && r.ok) updateGuideBanner(true, 'Connected live to ' + val);
+        else updateGuideBanner(false, 'Host unreachable at ' + val + ' (is it running with CORS enabled?)');
+      }).catch(function() {
+        updateGuideBanner(false, 'Host unreachable at ' + val + ' (is it running with CORS enabled?)');
+      });
+    });
+  }
+  var copyCmdBtn = $('studioCopyCmdBtn');
+  if (copyCmdBtn) {
+    copyCmdBtn.addEventListener('click', function() {
+      var cmd = 'node packages/llm-studio/server.mts --port 7497';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cmd).then(function() {
+          copyCmdBtn.textContent = 'Copied!';
+          setTimeout(function() { copyCmdBtn.textContent = 'Copy start cmd'; }, 1400);
+        }).catch(function() { window.prompt('Run locally:', cmd); });
+      } else {
+        window.prompt('Run locally:', cmd);
+      }
+    });
+  }
+  updateGuideBanner(!isStaticPortal);
 
   /* ---------- Liveness 3px Progress Bar + Elapsed-ms Spinner Pill ---------- */
   var activeRequests = 0;
@@ -1091,7 +1184,7 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
           max_tokens: 512,
           messages: [{ role: 'system', content: $('chatSystem').value }].concat(chatMessages)
         };
-        var res = await fetch('/v1/chat/completions', {
+        var res = await studioFetch('/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -1222,7 +1315,7 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
 
     try {
       await withLiveness('Computing ' + selectedDim + 'd embeddings...', async function() {
-        var res = await fetch('/v1/embeddings', {
+        var res = await studioFetch('/v1/embeddings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1422,7 +1515,7 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
 
     try {
       await withLiveness('Training LoRA adapter...', async function() {
-        var res = await fetch('/api/studio/lora/train', {
+        var res = await studioFetch('/api/studio/lora/train', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1489,7 +1582,7 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
   $('btnMergeLora').addEventListener('click', async function() {
     try {
       await withLiveness('Merging W\\\' = W + B*A to CAS...', async function() {
-        var res = await fetch('/api/studio/lora/merge', {
+        var res = await studioFetch('/api/studio/lora/merge', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1571,7 +1664,7 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
     var q = $('hubQuery').value.trim();
     try {
       await withLiveness('Searching HF GGUF Hub...', async function() {
-        var res = await fetch('/api/studio/hub/search?q=' + encodeURIComponent(q) + '&limit=12');
+        var res = await studioFetch('/api/studio/hub/search?q=' + encodeURIComponent(q) + '&limit=12');
         if (!res.ok) throw new Error('HTTP ' + res.status);
         var json = await res.json();
         var items = Array.isArray(json) ? json : (json.models || json.results || []);
@@ -1593,7 +1686,7 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
   async function loadLocalTags() {
     try {
       await withLiveness('Loading /api/tags...', async function() {
-        var res = await fetch('/api/tags');
+        var res = await studioFetch('/api/tags');
         if (!res.ok) throw new Error('HTTP ' + res.status);
         var json = await res.json();
         var models = json.models || [];
@@ -1636,7 +1729,7 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
     var text = $('modelfileInput').value;
     try {
       await withLiveness('Parsing Ollama Modelfile...', async function() {
-        var res = await fetch('/api/studio/modelfile', {
+        var res = await studioFetch('/api/studio/modelfile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: text, modelfile: text })
@@ -1718,8 +1811,8 @@ TEMPLATE "{{ .System }}\n{{ .Prompt }}"</textarea>
   $('btnPingApi').addEventListener('click', async function() {
     try {
       await withLiveness('Pinging /v1/models & /api/tags...', async function() {
-        var r1 = await fetch('/v1/models').then(function(r) { return r.json(); });
-        var r2 = await fetch('/api/tags').then(function(r) { return r.json(); });
+        var r1 = await studioFetch('/v1/models').then(function(r) { return r.json(); });
+        var r2 = await studioFetch('/api/tags').then(function(r) { return r.json(); });
         $('apiHealthBadge').textContent = 'ONLINE';
         $('apiHealthBadge').className = 'badge ok';
         $('apiPingOutput').textContent = JSON.stringify({

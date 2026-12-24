@@ -233,6 +233,8 @@ export function renderAgentHostHtml(opts: { port: number; defaultProjectRoot: st
       <span class="pill" id="livePill"><span class="dot"></span><span id="liveTxt">ONLINE · PID —</span></span>
     </div>
     <div style="display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--muted);">
+      <input id="hostUrlInput" placeholder="http://127.0.0.1:${opts.port}" style="width:170px;padding:3px 7px;border-radius:6px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:11px;" />
+      <button class="btn" id="btnConnectHost" style="padding:3px 8px;font-size:11px;">Connect</button>
       <span id="metaStats">Clients: 1 · Port ${opts.port}</span>
     </div>
   </header>
@@ -341,21 +343,49 @@ export function renderAgentHostHtml(opts: { port: number; defaultProjectRoot: st
     openEs();
   }
 
+  const isStaticPortal = /\.github\.io$/i.test(window.location.hostname) || window.location.protocol === 'file:';
+  let hostBase = '';
+  try { hostBase = window.localStorage.getItem('b8g.agentHost.base') || ''; } catch {}
+  if (!hostBase && !isStaticPortal) hostBase = window.location.origin;
+  const hostUrlInput = document.getElementById('hostUrlInput');
+  if (hostUrlInput) hostUrlInput.value = hostBase || 'http://127.0.0.1:${opts.port}';
+  const btnConnectHost = document.getElementById('btnConnectHost');
+  if (btnConnectHost) {
+    btnConnectHost.onclick = () => {
+      const val = (hostUrlInput.value || '').trim().replace(/\/$/, '');
+      if (!/^https?:\/\//i.test(val)) return;
+      hostBase = val;
+      try { window.localStorage.setItem('b8g.agentHost.base', val); } catch {}
+      refreshHealth();
+      loadSessions();
+    };
+  }
+
   async function refreshHealth() {
+    if (!hostBase) {
+      livePill.classList.add('offline');
+      liveTxt.textContent = 'PREVIEW MODE (no local host)';
+      metaStats.textContent = 'Flow: 1) Start Agent Host → 2) Enter URL → 3) Click Connect';
+      return;
+    }
     try {
-      const r = await fetch('/api/health');
+      const r = await fetch(hostBase + '/api/health');
       const h = await r.json();
       livePill.classList.remove('offline');
       liveTxt.textContent = 'ONLINE · PID ' + h.pid + ' · ' + h.uptimeSec + 's';
       metaStats.textContent = 'Clients: ' + h.activeClients + ' · Sessions: ' + h.sessions + ' · Port ' + h.port;
     } catch {
       livePill.classList.add('offline');
-      liveTxt.textContent = 'OFFLINE';
+      liveTxt.textContent = 'OFFLINE — start local host';
     }
   }
 
   async function loadSessions() {
-    const r = await fetch('/api/sessions');
+    if (!hostBase) {
+      sessionListEl.innerHTML = '<div class="sess-meta" style="white-space:normal;line-height:1.45;padding:6px;">Static preview mode on GitHub Pages.<br/>Start local host:<br/><code>node packages/agent-host/cli.mts</code><br/>then click <strong>Connect</strong> above.</div>';
+      return;
+    }
+    const r = await fetch(hostBase + '/api/sessions');
     const data = await r.json();
     const list = data.sessions || [];
     sessionListEl.innerHTML = '';
@@ -384,7 +414,7 @@ export function renderAgentHostHtml(opts: { port: number; defaultProjectRoot: st
   document.getElementById('btnNewSession').onclick = async () => {
     const projectRoot = document.getElementById('newProjectRoot').value.trim();
     const backend = document.getElementById('newBackend').value;
-    const r = await fetch('/api/sessions', {
+    const r = await fetch(hostBase + '/api/sessions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ projectRoot, backend }),
@@ -401,7 +431,7 @@ export function renderAgentHostHtml(opts: { port: number; defaultProjectRoot: st
     const text = promptInput.value.trim();
     if (!text || !activeSessionId) return;
     promptInput.value = '';
-    await fetch('/api/sessions/' + encodeURIComponent(activeSessionId) + '/message', {
+    await fetch(hostBase + '/api/sessions/' + encodeURIComponent(activeSessionId) + '/message', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ text }),
