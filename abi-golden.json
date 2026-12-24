@@ -1,0 +1,14 @@
+{
+  "schema": "b8g.abi-golden.v1",
+  "magic": "0x33564742",
+  "magicName": "B8G_ABI_MAGIC_V3",
+  "repo": "agent-platform",
+  "triplet": {
+    "abi": "5f1b1860",
+    "signature": "cce80b97",
+    "impl": "1a5f0f92"
+  },
+  "version": "0.0.0-t5f1b1860.cce80b97.1a5f0f92.0",
+  "boundary": "boundary.json",
+  "header": "runtime/colibri/colibri-v11-bridge.mts"
+}

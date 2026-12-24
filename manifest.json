@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.awesome-os.agent-platform",
+  "name": "Awesome-OS Sovereign Agent Platform",
+  "version": "0.0.0-t5f1b1860.cce80b97.1a5f0f92.0",
+  "legacyVersion": "1.1.0",
+  "license": "MIT",
+  "author": "awesome-os",
+  "description": "Sovereign Agent Platform — Foundation Models, Boundary-Verified MoE, ZER0Q CAS/KV Substrate, AtlasKV, MDL Verification Gate, Brain RAG, Protocols, and Dashboards.",
+  "kinds": [
+    "agent",
+    "ai",
+    "policy"
+  ],
+  "isolation": "section",
+  "zone": "runtime",
+  "plane": "policy",
+  "specialize": false,
+  "defaultProfile": "x86_64-v3-b8g_v1@dispatch",
+  "entryPoints": {
+    "main": "runtime/colibri/colibri-v11-bridge.mts",
+    "mdlGate": "src/mdl-gate.mts"
+  },
+  "abiGolden": "abi-golden.json",
+  "triplet": {
+    "abi": "5f1b1860",
+    "signature": "cce80b97",
+    "impl": "1a5f0f92"
+  }
+}
