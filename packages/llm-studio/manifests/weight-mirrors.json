@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "kind": "awesome-os/weight-mirrors",
+  "shards": [
+    {
+      "id": "qwen2.5:7b-q4_k_m",
+      "bytes": 4683073952,
+      "sha512": "3aa23f92875e8bf69c49802e21b7aeadd70c4bff61227ee899262ae94cc816663cfb02e436ba4b44b589e92495b171e775cd54e563f30d56f1c63851848fee7f",
+      "license": "Apache-2.0",
+      "verifiedLocal": true,
+      "urls": [
+        "https://registry.ollama.ai/v2/library/qwen2.5/blobs/sha256:2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730"
+      ]
+    },
+    {
+      "id": "moxin-org/Moxin-7B-LLM",
+      "bytes": null,
+      "sha512": null,
+      "license": "Apache-2.0",
+      "verifiedLocal": false,
+      "urls": [
+        "https://huggingface.co/moxin-org/Moxin-7B-LLM"
+      ]
+    }
+  ]
+}

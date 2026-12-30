@@ -1,0 +1,12 @@
+{
+  "schema": "awesome-os/cuda-ptx-sgd-probe/v1",
+  "deviceName": "NVIDIA GeForce RTX 4060 Ti",
+  "weightsCount": 1024,
+  "sgdSteps": 16,
+  "lossBefore": 8.243469,
+  "lossAfter": 0.000828,
+  "cuResult": 0,
+  "zeroPython": true,
+  "zeroNvcc": true,
+  "isGpuTrainingVerified": true
+}
