@@ -120,6 +120,47 @@ export function compareSynthAgainstDeflate(
   };
 }
 
+const WASM_MAGIC_AND_VERSION = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+
+/**
+ * Worker-free preemptive-safe check: scans WASM32 section headers and rejects
+ * any binary declaring an import section (section id 2) before instantiation.
+ */
+function assertWasmZeroImportSection(bytes: Uint8Array): void {
+  if (bytes.byteLength < WASM_MAGIC_AND_VERSION.byteLength) {
+    throw new Error('Invalid wasm32-zero-import binary: shorter than 8-byte header');
+  }
+  for (let i = 0; i < WASM_MAGIC_AND_VERSION.byteLength; i += 1) {
+    if (bytes[i] !== WASM_MAGIC_AND_VERSION[i]) {
+      throw new Error('Invalid wasm32-zero-import binary: bad WASM magic or version');
+    }
+  }
+  let offset = WASM_MAGIC_AND_VERSION.byteLength;
+  while (offset < bytes.byteLength) {
+    const sectionId = bytes[offset++];
+    if (sectionId === 2) {
+      throw new Error(
+        'wasm32-zero-import rejected: module declares an import section (section id 2)',
+      );
+    }
+    let sectionSize = 0;
+    let shift = 0;
+    while (true) {
+      if (offset >= bytes.byteLength || shift > 28) {
+        throw new Error('Invalid wasm32-zero-import binary: truncated section size');
+      }
+      const byte = bytes[offset++];
+      sectionSize |= (byte & 0x7f) << shift;
+      if ((byte & 0x80) === 0) break;
+      shift += 7;
+    }
+    if (sectionSize < 0 || offset + sectionSize > bytes.byteLength) {
+      throw new Error('Invalid wasm32-zero-import binary: section extends past end of binary');
+    }
+    offset += sectionSize;
+  }
+}
+
 /**
  * Verifies an untrusted zero-import WASM32 module compiles cleanly with empty
  * imports (`{}`) — enforcing zero ambient OS/host capability at instantiation.
@@ -134,6 +175,7 @@ export async function decodeWasmZeroImport(
   if (!token.scopes.includes('cas.decode')) {
     throw new Error('Capability denied: missing cas.decode scope');
   }
+  assertWasmZeroImportSection(envelope.decoderBytes);
   const wasmCopy = new Uint8Array(envelope.decoderBytes.byteLength);
   wasmCopy.set(envelope.decoderBytes);
   const { instance } = await WebAssembly.instantiate(wasmCopy, {});

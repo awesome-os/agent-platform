@@ -3,6 +3,7 @@ import test from 'node:test';
 import { sha512Hex } from '../packages/zer0q-substrate/index.mts';
 import {
   compareSynthAgainstDeflate,
+  decodeWasmZeroImport,
   decodeWithCapability,
   type CasSynthEnvelopeV1,
   type DecodeCapabilityToken,
@@ -71,5 +72,129 @@ test('cas-synth/v1 beats deflate on structured data and enforces capability, bud
   assert.throws(
     () => decodeWithCapability({ ...envelope, outputSha512: '0'.repeat(128) }, validToken, synthDecode),
     /SHA-512 mismatch/,
+  );
+});
+
+function buildWasmSection(id: number, payload: readonly number[]): number[] {
+  return [id, payload.length, ...payload];
+}
+
+function buildZeroImportXorWasm(xorKey: number): Uint8Array {
+  const magicAndVersion = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+  // Type section (id 1): 1 function type (i32) -> (i32)
+  const typeSection = buildWasmSection(1, [0x01, 0x60, 0x01, 0x7f, 0x01, 0x7f]);
+  // Function section (id 3): 1 function using type index 0
+  const funcSection = buildWasmSection(3, [0x01, 0x00]);
+  // Memory section (id 5): 1 memory with min=1 page (64 KiB)
+  const memSection = buildWasmSection(5, [0x01, 0x00, 0x01]);
+  // Export section (id 7): "memory" (mem 0) and "decode" (func 0)
+  const memName = [...new TextEncoder().encode('memory')];
+  const decodeName = [...new TextEncoder().encode('decode')];
+  const exportSection = buildWasmSection(7, [
+    0x02,
+    memName.length, ...memName, 0x02, 0x00,
+    decodeName.length, ...decodeName, 0x00, 0x00,
+  ]);
+  // Encode xorKey as signed LEB128 for i32.const
+  const keyBytes = xorKey < 64 ? [xorKey] : [(xorKey & 0x7f) | 0x80, xorKey >> 7];
+  // Code section (id 10): loop i in [0, len): mem[i] = mem[i] ^ xorKey; return len
+  const body = [
+    0x01, 0x01, 0x7f,             // 1 local decl: 1 x i32 ($i)
+    0x02, 0x40,                   // block $done (void)
+    0x03, 0x40,                   // loop $lp (void)
+    0x20, 0x01,                   // local.get $i
+    0x20, 0x00,                   // local.get $len
+    0x4f,                         // i32.ge_u
+    0x0d, 0x01,                   // br_if $done
+    0x20, 0x01,                   // local.get $i (store addr)
+    0x20, 0x01,                   // local.get $i (load addr)
+    0x2d, 0x00, 0x00,             // i32.load8_u align=0 offset=0
+    0x41, ...keyBytes,            // i32.const xorKey
+    0x73,                         // i32.xor
+    0x3a, 0x00, 0x00,             // i32.store8 align=0 offset=0
+    0x20, 0x01,                   // local.get $i
+    0x41, 0x01,                   // i32.const 1
+    0x6a,                         // i32.add
+    0x21, 0x01,                   // local.set $i
+    0x0c, 0x00,                   // br $lp
+    0x0b,                         // end loop
+    0x0b,                         // end block
+    0x20, 0x00,                   // local.get $len
+    0x0b,                         // end func
+  ];
+  const codeSection = buildWasmSection(10, [0x01, body.length, ...body]);
+  return new Uint8Array([
+    ...magicAndVersion,
+    ...typeSection,
+    ...funcSection,
+    ...memSection,
+    ...exportSection,
+    ...codeSection,
+  ]);
+}
+
+function buildWasmWithImportSection(): Uint8Array {
+  const magicAndVersion = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+  // Type section (id 1): 1 function type () -> ()
+  const typeSection = buildWasmSection(1, [0x01, 0x60, 0x00, 0x00]);
+  // Import section (id 2): imports "env"."noop" as func type 0
+  const modName = [...new TextEncoder().encode('env')];
+  const fieldName = [...new TextEncoder().encode('noop')];
+  const importSection = buildWasmSection(2, [
+    0x01,
+    modName.length, ...modName,
+    fieldName.length, ...fieldName,
+    0x00, 0x00,
+  ]);
+  return new Uint8Array([...magicAndVersion, ...typeSection, ...importSection]);
+}
+
+test('wasm32-zero-import executes real zero-import WASM32 binary and rejects import section', async () => {
+  const xorKey = 0x5a;
+  const decoderBytes = buildZeroImportXorWasm(xorKey);
+  const plaintext = new TextEncoder().encode('awesome-os::wasm32-zero-import::verified');
+  const residualBytes = plaintext.map((b) => b ^ xorKey);
+  const outputSha512 = sha512Hex(plaintext);
+
+  const envelope: CasSynthEnvelopeV1 = {
+    schemaVersion: 1,
+    kind: 'awesome-os/cas-synth',
+    format: 'wasm32-zero-import',
+    decoderBytes,
+    residualBytes,
+    outputBytes: plaintext.byteLength,
+    outputSha512,
+    maxDecodeMs: 500,
+    maxOutputBytes: 64 * 1024,
+  };
+
+  const validToken: DecodeCapabilityToken = {
+    id: 'tok-wasm-1',
+    scopes: ['cas.decode'],
+    maxOutputBytes: 64 * 1024,
+    maxDecodeMs: 500,
+  };
+
+  // Real zero-import WASM32 module executes with empty imports {} and passes SHA-512 check
+  const decoded = await decodeWasmZeroImport(envelope, validToken);
+  assert.deepEqual(decoded, plaintext);
+  assert.equal(sha512Hex(decoded), outputSha512);
+
+  // Missing cas.decode scope is denied
+  await assert.rejects(
+    () => decodeWasmZeroImport(envelope, { ...validToken, scopes: ['display.view'] }),
+    /missing cas\.decode/,
+  );
+
+  // Tampered outputSha512 is rejected
+  await assert.rejects(
+    () => decodeWasmZeroImport({ ...envelope, outputSha512: 'f'.repeat(128) }, validToken),
+    /SHA-512 mismatch/,
+  );
+
+  // Preemptive check rejects any module declaring an import section (section id 2) before instantiation
+  await assert.rejects(
+    () => decodeWasmZeroImport({ ...envelope, decoderBytes: buildWasmWithImportSection() }, validToken),
+    /import section/,
   );
 });
