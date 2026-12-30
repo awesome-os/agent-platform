@@ -1,6 +1,8 @@
 # Post-von-Neumann Capability Packing: Safe, Verifiable Synthesized Decompression and Hardware-Grounded Agent Execution in Awesome-OS
 
-**Draft Technical Paper / Preprint — 2026-12-30**  
+**Author:** Frank Lemanschik (Awesome-OS)  
+**License:** `CC-BY-4.0` (paper text & diagrams) · `Apache-2.0` (referenced code & schemas)  
+**Date:** 2026-12-30  
 **Project:** [Awesome-OS](https://awesome-os.github.io/) · [Org Control Plane & DAG](https://awesome-os.github.io/infra/) · [Agent Platform](https://github.com/awesome-os/agent-platform)
 
 > **Honesty Contract:** Every metric, commit hash, test count, and hardware probe reported in this draft was executed and verified directly on real hardware or GitHub Actions CI on 2026-12-29–30. Unbuilt or unverified layers are explicitly marked as limitations.
