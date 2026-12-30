@@ -97,7 +97,7 @@ TEMPLATE """{{ if .System }}<|im_start|>system
 });
 
 describe('UnifiedModelHub Catalog & Local GGUF Scanner', () => {
-  it('seeds all 5 sovereign/recommended built-in entries including Jina v3 5 task LoRAs', () => {
+  it('seeds all 6 sovereign/recommended built-in entries including Jina v3 5 task LoRAs and Moxin-7B', () => {
     const hub = new UnifiedModelHub();
     const models = hub.listModels();
     const ids = models.map((m) => m.id);
@@ -106,6 +106,7 @@ describe('UnifiedModelHub Catalog & Local GGUF Scanner', () => {
     assert.ok(ids.includes('jina-embeddings-v3-gguf'));
     assert.ok(ids.includes('qwen2.5-coder-7b-q4_k_m'));
     assert.ok(ids.includes('llama-3.2-3b-instruct-q4_k_m'));
+    assert.ok(ids.includes('moxin-7b-llm-open'));
     assert.ok(ids.includes('b8g-moe-router'));
 
     const jina = hub.getModel('jina-embeddings-v3-gguf');
@@ -114,10 +115,10 @@ describe('UnifiedModelHub Catalog & Local GGUF Scanner', () => {
 
     const openai = hub.toOpenAiModelsResponse();
     assert.equal(openai.object, 'list');
-    assert.equal(openai.data.length, 5);
+    assert.equal(openai.data.length, 6);
 
     const ollama = hub.toOllamaTagsResponse();
-    assert.equal(ollama.models.length, 5);
+    assert.equal(ollama.models.length, 6);
   });
 
   it('scans a local directory for real binary .gguf files and skips corrupt files safely', async () => {
