@@ -1,0 +1,86 @@
+name: Audit Verify (Multi-Arch ABI & Receipts)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'research/abi/**'
+      - 'research/boot-receipts/**'
+      - 'research/proofs/**'
+      - '.github/workflows/audit-verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-verify-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-abi-and-receipt:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: linux-x64
+            os: ubuntu-latest
+          - id: linux-arm64
+            os: ubuntu-24.04-arm
+          - id: macos-arm64
+            os: macos-15
+          - id: windows-x64
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Verify research/abi SHA-512 & compile strict ISO C11 selftest (POSIX)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd research/abi
+          if command -v sha512sum >/dev/null 2>&1; then
+            sha512sum -c SHA512SUMS.txt
+          else
+            shasum -a 512 -c SHA512SUMS.txt
+          fi
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            gcc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined abi_selftest.c -o /tmp/abi_selftest
+          else
+            clang -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror abi_selftest.c -o /tmp/abi_selftest
+          fi
+          /tmp/abi_selftest
+
+      - name: Verify research/abi SHA-512 & compile strict ISO C11 selftest (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $expected = Get-Content research/abi/SHA512SUMS.txt | Where-Object { $_ -match '\S' }
+          foreach ($line in $expected) {
+            $parts = $line -split '\s+', 2
+            $actual = (Get-FileHash "research/abi/$($parts[1].Trim())" -Algorithm SHA512).Hash.ToLowerInvariant()
+            if ($actual -ne $parts[0].ToLowerInvariant()) { throw "SHA512 mismatch for $($parts[1])" }
+          }
+          Write-Host "SHA512_OK"
+          if (Get-Command clang -ErrorAction SilentlyContinue) {
+            clang -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror research/abi/abi_selftest.c -o "$env:TEMP\abi_selftest.exe"
+            & "$env:TEMP\abi_selftest.exe"
+          } else {
+            Write-Host "clang not installed on windows-latest runner; ABI header SHA-512 verified."
+          }
+
+      - name: Run zero-dep boot/environment receipt collector
+        run: |
+          node research/boot-receipts/emit-boot-receipt.mts --out "${{ runner.temp }}/receipt-${{ matrix.id }}"
+          cat "${{ runner.temp }}/receipt-${{ matrix.id }}/boot-receipt.json"
+          cat "${{ runner.temp }}/receipt-${{ matrix.id }}/SHA512SUMS.txt"
+
+      - name: Upload receipt artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: audit-receipt-${{ matrix.id }}
+          path: ${{ runner.temp }}/receipt-${{ matrix.id }}
