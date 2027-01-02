@@ -13,7 +13,7 @@
 | [`proofs/AwesomeOsInvariants.lean`](./proofs/AwesomeOsInvariants.lean) | Standalone, zero-import Lean 4 proofs: capability `meet` monotonicity, `W^X` exclusivity, `wedge` disjointness, and group conjugation rollback (`q*(qvq*)q = v`). |
 | [`proofs/verify-wasi.mjs`](./proofs/verify-wasi.mjs) | Offline `node:wasi` verifier runner targeting `fln-site-engine.wasm` (`franken_lean`). Note: the compiled `.wasm` binary is not bundled in this repo — supply a local `fln-site-engine.wasm` or run `lean` directly on `AwesomeOsInvariants.lean`. |
 | [`proofs/stealify-prove.mjs`](./proofs/stealify-prove.mjs) | Generates `StealifyObligations.lean` from `abi.h` + StealifyLang `wedge`/`meet`/`B8G016` specs and invokes `verify-wasi.mjs`. |
-| [`abi/abi.h`](./abi/abi.h) · [`abi/abi_selftest.c`](./abi/abi_selftest.c) · [`abi/SHA512SUMS.txt`](./abi/SHA512SUMS.txt) | Verbatim Universal OS/GPU ABI header (`v1.0`, 64 B SQ / 32 B CQ / 192 B ring header) + strict ISO C11 selftest (`35/35` checks pass on GCC `11.4.0` `-fsanitize=address,undefined` and Clang `20.1.8` `-Werror`). |
+| [`abi/abi.h`](./abi/abi.h) · [`abi/abi_selftest.c`](./abi/abi_selftest.c) · [`abi/SHA512SUMS.txt`](./abi/SHA512SUMS.txt) | Verbatim Universal OS/GPU ABI header (`v1.0`, 64 B SQ / 32 B CQ / 192 B ring header) + strict ISO C11 selftest (`35/35` checks pass). **Multi-arch CI `4/4` green** on run [`53305370830`](https://github.com/awesome-os/agent-platform/actions/runs/53305370830) (`linux-x64`, `linux-arm64`, `macos-arm64`, `windows-x64`). |
 | [`boot-receipts/emit-boot-receipt.mts`](./boot-receipts/emit-boot-receipt.mts) · [`windows-x64`](./boot-receipts/windows-x64/boot-receipt.json) · [`wsl2-linux-x64`](./boot-receipts/wsl2-linux-x64/boot-receipt.json) | Zero-dep, sanitized boot/environment receipt collector + real `SHA-512`-verified receipts for Windows `x64` (`bare-metal`, RTX 4060 Ti) and WSL2 Linux `x64` (`wsl2`). `isBareMetalMultiArchVerified: false` until a second physical arch (`aarch64`) is captured. |
 
 ---
@@ -36,6 +36,6 @@
 
 | Claim / Request | Status | Notes |
 | :--- | :--- | :--- |
-| `os/holo-microkernel-zig` (`14 KB` Zig microkernel) | ❌ Not shipped / stale ref | Does not exist publicly (404). Current bootable stack is Linux-based (`awesome-os/kernel-linux`, `awesome-os/bootloader`, `awesome-os/init`, `awesome-os/distro`, `awesome-os/t2linux`). |
+| `os/holo-microkernel-zig` (`14 KB` Zig microkernel) | 🗄️ Retired (Option A) | Explicitly retired per audit alignment — zero references remain in `awesome-os` org code. Actual boot stack is Linux-based (`awesome-os/kernel-linux`, `awesome-os/bootloader`, `awesome-os/init`, `awesome-os/distro`, `awesome-os/t2linux`) + verified `abi.h` contract (`4/4` multi-arch CI green). |
 | Bootable images proven on real bare-metal hardware for ≥ 2 arches | 🟡 Partial (`1` bare-metal + `1` WSL2) | Windows `x64` (`bare-metal`) and WSL2 Linux `x64` (`wsl2`) receipts are published in [`boot-receipts/`](./boot-receipts/README.md). A second physical arch (`aarch64`) receipt is still open (`isBareMetalMultiArchVerified: false`). |
 | Bundled offline `fln-site-engine.wasm` replay artifact in GitHub Releases | 🟡 Pending | `AwesomeOsInvariants.lean` + runner scripts are published above; attaching a pinned SHA-512 `.wasm` release artifact is a follow-up. |
