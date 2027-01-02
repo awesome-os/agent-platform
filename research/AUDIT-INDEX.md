@@ -1,0 +1,39 @@
+# Awesome-OS Independent Audit Index
+
+> Single honest, zero-404 index for external reviewers. Every item below is explicitly tagged **Verified & Live**, **In Progress**, or **Not Yet Shipped**.
+
+![4-Axis Awesome-OS Systems Lattice (Lean 4-Verified)](./assets/awesome-os-4axis-lattice.svg)
+
+---
+
+## 1. Formal Proofs & Offline Verification Sources (In This Folder)
+
+| File | Role |
+| :--- | :--- |
+| [`proofs/AwesomeOsInvariants.lean`](./proofs/AwesomeOsInvariants.lean) | Standalone, zero-import Lean 4 proofs: capability `meet` monotonicity, `W^X` exclusivity, `wedge` disjointness, and group conjugation rollback (`q*(qvq*)q = v`). |
+| [`proofs/verify-wasi.mjs`](./proofs/verify-wasi.mjs) | Offline `node:wasi` verifier runner targeting `fln-site-engine.wasm` (`franken_lean`). Note: the compiled `.wasm` binary is not bundled in this repo — supply a local `fln-site-engine.wasm` or run `lean` directly on `AwesomeOsInvariants.lean`. |
+| [`proofs/stealify-prove.mjs`](./proofs/stealify-prove.mjs) | Generates `StealifyObligations.lean` from `abi.h` + StealifyLang `wedge`/`meet`/`B8G016` specs and invokes `verify-wasi.mjs`. |
+
+---
+
+## 2. Live Public Repos & Standalone Builds (Zero External CAS Required)
+
+| Status | Repository / Artifact | What It Proves |
+| :--- | :--- | :--- |
+| ✅ Live & CI green | [`awesome-os/b8g-benchmarks`](https://github.com/awesome-os/b8g-benchmarks) | Strict ISO C11 header-only harness, CI green on `ubuntu-latest` (ASan/UBSan) + `windows-latest`, committed verification receipt. |
+| ✅ Live & CI green | [`awesome-os/cap-core-libs`](https://github.com/awesome-os/cap-core-libs) | Builds 8 shared C/C++ leaf libs (`core-libs-latest`, `2.91 MiB` zstd) with `clang`/`lld` + `SHA512SUMS.txt`. |
+| ✅ Live & CI green | [`awesome-os/engineering-skills`](https://github.com/awesome-os/engineering-skills) | 6 `SKILL.md` engineering skills with negative-tested validator CI (`5/5` pass). |
+| ✅ Live & CI green | [`awesome-os/lumi-factory`](https://github.com/awesome-os/lumi-factory) | Deterministic SVG/PNG/CAD generator with `SHA-512` `manifest.json` and Pages deployment. |
+| ✅ Public source | [`awesome-os/sectium-jvm`](https://github.com/awesome-os/sectium-jvm) · [`awesome-os/sectium-es`](https://github.com/awesome-os/sectium-es) | Tiny zero-JDK / zero-V8 C11 engines (~75 KB / <100 KB), standalone `zig cc` builds. |
+| ✅ Public OS layout | [`awesome-os/awesome-os`](https://github.com/awesome-os/awesome-os) (`os/`) | Public `os/bootloader`, `os/bootstrap`, `os/kernel`, `os/os-release.manifest.json`, `os/projectors`, `os/rootfs`. |
+| 🟡 In Progress (`9/12`) | [`awesome-os/chromium-baseline`](https://github.com/awesome-os/chromium-baseline) | Atomic Chromium `160.0.8187.0` TU shards built on free GitHub Actions; `9/12` shards cleared in [`atomic-tu-45445dc8-160.0.8187.0`](https://github.com/awesome-os/chromium-baseline/releases/tag/atomic-tu-45445dc8-160.0.8187.0) with per-shard `.sha512` assets. `blink-modules` (`10/12`) currently building. `isNativeBrowser: false` until `stage3-link` (`libsectium_content.so`). |
+
+---
+
+## 3. Explicitly Not Yet Shipped (Honest Gaps)
+
+| Claim / Request | Status | Notes |
+| :--- | :--- | :--- |
+| `os/holo-microkernel-zig` (`14 KB` Zig microkernel) | ❌ Not shipped / stale ref | Does not exist publicly (404). Current bootable stack is Linux-based (`awesome-os/kernel-linux`, `awesome-os/bootloader`, `awesome-os/init`, `awesome-os/distro`, `awesome-os/t2linux`). |
+| Bootable images proven on real bare-metal hardware for ≥ 2 arches | ❌ Not yet verified | `awesome-os/t2linux` and `awesome-os/e2e-tests` target `x86_64` + `aarch64` ISO/QEMU; bare-metal multi-arch receipts are still open. |
+| Bundled offline `fln-site-engine.wasm` replay artifact in GitHub Releases | 🟡 Pending | `AwesomeOsInvariants.lean` + runner scripts are published above; attaching a pinned SHA-512 `.wasm` release artifact is a follow-up. |
