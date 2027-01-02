@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "awesome-os/boot-receipt",
+  "environment": "unknown",
+  "arch": "arm64",
+  "platform": "darwin",
+  "osRelease": "27.3.0",
+  "kernelVersion": "Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132",
+  "cpuModel": "Apple M4",
+  "cpuCount": 10,
+  "totalMemoryBytes": 17179869184,
+  "gpuSummary": [],
+  "virtioModules": [],
+  "isBootVerified": true,
+  "isBareMetalMultiArchVerified": false,
+  "timestampUtc": "2027-01-02T14:20:39.022Z"
+}
