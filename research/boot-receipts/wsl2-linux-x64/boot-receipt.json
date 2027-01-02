@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "awesome-os/boot-receipt",
+  "environment": "wsl2",
+  "arch": "x64",
+  "platform": "linux",
+  "osRelease": "6.18.58.1-microsoft-standard-WSL2",
+  "kernelVersion": "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+  "cpuModel": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "cpuCount": 10,
+  "totalMemoryBytes": 12544331776,
+  "gpuSummary": [
+    "3D controller: Microsoft Corporation Device 008e"
+  ],
+  "virtioModules": [],
+  "isBootVerified": true,
+  "isBareMetalMultiArchVerified": false,
+  "timestampUtc": "2027-01-02T13:33:54.292Z"
+}

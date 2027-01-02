@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "awesome-os/boot-receipt",
+  "environment": "bare-metal",
+  "arch": "x64",
+  "platform": "win32",
+  "osRelease": "10.0.22631",
+  "kernelVersion": "Windows 11 Pro",
+  "cpuModel": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "cpuCount": 20,
+  "totalMemoryBytes": 34125340672,
+  "gpuSummary": [
+    "NVIDIA GeForce RTX 4060 Ti"
+  ],
+  "virtioModules": [],
+  "isBootVerified": true,
+  "isBareMetalMultiArchVerified": false,
+  "timestampUtc": "2027-01-02T13:33:43.086Z"
+}
